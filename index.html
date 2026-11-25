@@ -129,7 +129,7 @@
 <script>
 const PUZZLE_ONE = Date.UTC(2025, 7, 18);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-let DATA, PLAYERS, range = 'all';
+let DATA, PLAYERS, range = '30';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const puzzleDate = p => new Date(PUZZLE_ONE + (p - 1) * 864e5);
@@ -261,6 +261,13 @@ function renderBadges(M) {
   const { S } = M, out = [];
   let b = best(S, s => s.wins || null);
   out.push(badge('👑', 'Top Dog', b.who, `${plural(b.value, 'win', 'wins')} · ${pct(b.value, M.decided)} of days`, 'Most daily wins. No-shows forfeit.'));
+  b = best(S, s => s.median, 'min');
+  out.push(badge('🧠', 'Quick Study', b.who, `${fmt(b.value)} median`, 'Lowest typical solve time.'));
+  b = best(S, s => s.fastest && s.fastest.seconds, 'min');
+  if (b.who.length) {
+    const f = S[b.who[0]].fastest;
+    out.push(badge('⚡', 'Speed Demon', b.who, fmt(b.value), `Fastest solve: #${f.day.puzzle} on ${niceDate(f.day.date)}.`));
+  }
   b = best(S, s => s.iqr, 'min');
   out.push(badge('🎯', 'The Metronome', b.who, `±${fmt(b.value / 2)} around the median`, 'Most consistent: tightest middle-50% spread of solve times.'));
   b = best(S, s => s.missed, 'min');
@@ -271,13 +278,6 @@ function renderBadges(M) {
   out.push(badge('🪃', 'Comeback Kid', b.who, plural(b.value, 'bounce-back', 'bounce-backs'), 'Lost yesterday, won today.'));
   b = best(S, s => s.bestWinStreak || null);
   out.push(badge('🔥', 'Hot Streak', b.who, `${plural(b.value, 'win', 'wins')} in a row`, 'Longest winning streak.'));
-  b = best(S, s => s.fastest && s.fastest.seconds, 'min');
-  if (b.who.length) {
-    const f = S[b.who[0]].fastest;
-    out.push(badge('⚡', 'Speed Demon', b.who, fmt(b.value), `Fastest solve: #${f.day.puzzle} on ${niceDate(f.day.date)}.`));
-  }
-  b = best(S, s => s.median, 'min');
-  out.push(badge('🧠', 'Quick Study', b.who, `${fmt(b.value)} median`, 'Lowest typical solve time.'));
   b = best(S, s => s.photo || null);
   out.push(badge('📸', 'Photo Finish', b.who, plural(b.value, 'squeaker', 'squeakers'), 'Most wins by under 5 seconds.'));
   b = best(S, s => s.slowest && s.slowest.seconds);
