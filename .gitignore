@@ -1,0 +1,13 @@
+# Secrets / local config
+.envrc
+.envrc.local
+config.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# OS
+.DS_Store

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pips Leaderboard</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --card: #ffffff; --ink: #1f1d1a; --muted: #6b665e; --line: #e4dfd3;
+    --soft: #efeadf; --gold: #b8860b;
+    --p0: #2f6fde; --p1: #d9731a; --p2: #b8379a;
+    --shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 6px 20px rgba(40, 30, 10, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15161a; --card: #1f2127; --ink: #f0eee8; --muted: #a09c93; --line: #30333b;
+      --soft: #282b32; --gold: #e6b94a;
+      --p0: #6ea4ff; --p1: #ffa24d; --p2: #ec7fd2;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; margin: 0; letter-spacing: -.02em; }
+  h2 { font-size: 1.25rem; margin: 44px 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+  header { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .logo { flex: none; width: 64px; height: 112px; }
+  .logo rect { fill: var(--card); stroke: var(--ink); stroke-width: 3; }
+  .logo line { stroke: var(--ink); stroke-width: 3; }
+  .logo circle { fill: var(--ink); }
+  .tagline { color: var(--muted); margin: 8px 0 0; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 24px 0 8px; }
+  .controls button, .controls select {
+    font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+  }
+  .controls button[aria-pressed="true"], .controls select.active {
+    background: var(--ink); color: var(--bg); border-color: var(--ink);
+  }
+  .controls button:focus-visible, .controls select:focus-visible { outline: 2px solid var(--p0); outline-offset: 2px; }
+  .range-note { color: var(--muted); font-size: .9rem; margin: 0; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .name { font-weight: 700; }
+  .c0 { color: var(--p0); } .c1 { color: var(--p1); } .c2 { color: var(--p2); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
+  .podium .card { padding: 18px 20px; border-top: 5px solid var(--pc); }
+  .podium .rank { font-size: 1.6rem; float: right; }
+  .podium .who { font-size: 1.3rem; font-weight: 800; color: var(--pc); }
+  .podium .big { font-size: 3rem; font-weight: 800; line-height: 1.1; }
+  .podium .big small { font-size: 1rem; font-weight: 600; color: var(--muted); margin-left: 6px; }
+  .podium dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 10px 0 0; font-size: .92rem; }
+  .podium dt { color: var(--muted); } .podium dd { margin: 0; font-weight: 600; text-align: right; }
+
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+  .badge { padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+  .badge .icon { font-size: 1.9rem; line-height: 1.2; }
+  .badge .title { font-weight: 800; font-size: 1.05rem; }
+  .badge .holder { font-size: 1.25rem; font-weight: 800; }
+  .badge .stat { font-weight: 600; }
+  .badge .why { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { font-weight: 600; }
+  td.win { font-weight: 800; }
+  td.none { color: var(--muted); }
+  .muted { color: var(--muted); font-weight: 400; }
+
+  .clocks { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .clock { padding: 16px 18px; }
+  .clock .label { font-weight: 700; }
+  .hist { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 64px; margin-top: 10px; }
+  .hist i { background: var(--pc); border-radius: 2px 2px 0 0; min-height: 1px; opacity: .9; }
+  .hist-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; margin-top: 3px; }
+
+  .chart { padding: 14px 10px 8px; position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .chart .cursor { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 0 8px 6px; font-size: .9rem; font-weight: 700; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: currentColor; vertical-align: middle; margin-right: 6px; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px;
+    padding: 6px 10px; font-size: .82rem; line-height: 1.4; white-space: nowrap; display: none; z-index: 2;
+  }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg class="logo" viewBox="0 0 64 112" aria-hidden="true">
+      <rect x="2" y="2" width="60" height="108" rx="10"/>
+      <line x1="10" y1="56" x2="54" y2="56"/>
+      <circle cx="18" cy="16" r="5"/><circle cx="46" cy="16" r="5"/><circle cx="32" cy="29" r="5"/>
+      <circle cx="18" cy="42" r="5"/><circle cx="46" cy="42" r="5"/>
+      <circle cx="18" cy="70" r="5"/><circle cx="32" cy="83" r="5"/><circle cx="46" cy="96" r="5"/>
+    </svg>
+    <div>
+      <h1>Pips Leaderboard</h1>
+      <p class="tagline">Three friends, one Hard puzzle a day, zero mercy.</p>
+    </div>
+  </header>
+
+  <div class="controls" id="controls"></div>
+  <p class="range-note" id="rangeNote"></p>
+
+  <div id="app"><div class="empty">Loading results…</div></div>
+
+  <footer id="footer"></footer>
+</main>
+
+<script>
+const PUZZLE_ONE = Date.UTC(2025, 7, 18);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let DATA, PLAYERS, range = 'all';
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const puzzleDate = p => new Date(PUZZLE_ONE + (p - 1) * 864e5);
+const iso = d => d.toISOString().slice(0, 10);
+const niceDate = d => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+const pidx = n => PLAYERS.indexOf(n);
+const nameTag = n => `<span class="name c${pidx(n)}">${esc(n)}</span>`;
+const names = list => list.map(nameTag).join(' &amp; ');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+
+function fmt(sec) {
+  if (sec == null || isNaN(sec)) return '–';
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+function fmtClock(mins) {
+  if (mins == null) return '–';
+  const h = Math.floor(mins / 60), m = String(Math.round(mins % 60)).padStart(2, '0');
+  return `${(h + 11) % 12 + 1}:${m} ${h < 12 ? 'am' : 'pm'}`;
+}
+function quantile(arr, q) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b), pos = (s.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+}
+const median = arr => quantile(arr, .5);
+
+/* ---------- metrics ---------- */
+function compute(lo, hi) {
+  const byPuzzle = new Map();
+  for (const r of DATA.results) {
+    if (r.puzzle < lo || r.puzzle > hi) continue;
+    if (!byPuzzle.has(r.puzzle)) byPuzzle.set(r.puzzle, {});
+    byPuzzle.get(r.puzzle)[r.player] = r;
+  }
+  const S = {};
+  for (const n of PLAYERS) {
+    S[n] = {
+      name: n, wins: 0, played: 0, missed: 0, times: [], postMins: [], hours: Array(24).fill(0),
+      winStreak: 0, bestWinStreak: 0, postStreak: 0, bestPostStreak: 0, comebacks: 0, photo: 0,
+      firstPosts: 0, weekday: [], weekend: [], fastest: null, slowest: null, h2h: {}, monthWins: {},
+    };
+    for (const o of PLAYERS) if (o !== n) S[n].h2h[o] = { w: 0, l: 0 };
+  }
+  const days = [];
+  let decided = 0, prevWinners = null;
+  for (let p = lo; p <= hi; p++) {
+    const d = puzzleDate(p), entries = byPuzzle.get(p) || {}, who = Object.keys(entries);
+    const day = { puzzle: p, date: d, entries, winners: [] };
+    days.push(day);
+    if (!who.length) {
+      for (const n of PLAYERS) { S[n].missed++; S[n].postStreak = 0; S[n].winStreak = 0; }
+      prevWinners = null;
+      continue;
+    }
+    decided++;
+    const sorted = who.map(n => entries[n].seconds).sort((a, b) => a - b);
+    day.winners = who.filter(n => entries[n].seconds === sorted[0]);
+    const firstPost = who.reduce((a, b) => entries[a].posted <= entries[b].posted ? a : b);
+    S[firstPost].firstPosts++;
+    const weekend = [0, 6].includes(d.getUTCDay()), month = iso(d).slice(0, 7);
+    for (const n of PLAYERS) {
+      const s = S[n], e = entries[n];
+      if (e) {
+        s.played++; s.times.push(e.seconds);
+        s.postStreak++; s.bestPostStreak = Math.max(s.bestPostStreak, s.postStreak);
+        const [hh, mm] = e.posted.slice(11).split(':').map(Number);
+        s.hours[hh]++; s.postMins.push(hh * 60 + mm);
+        (weekend ? s.weekend : s.weekday).push(e.seconds);
+        if (!s.fastest || e.seconds < s.fastest.seconds) s.fastest = { seconds: e.seconds, day };
+        if (!s.slowest || e.seconds > s.slowest.seconds) s.slowest = { seconds: e.seconds, day };
+      } else { s.missed++; s.postStreak = 0; }
+      if (day.winners.includes(n)) {
+        s.wins++; s.winStreak++; s.bestWinStreak = Math.max(s.bestWinStreak, s.winStreak);
+        s.monthWins[month] = (s.monthWins[month] || 0) + 1;
+        if (prevWinners && !prevWinners.includes(n)) s.comebacks++;
+      } else s.winStreak = 0;
+    }
+    if (who.length >= 2 && day.winners.length === 1 && sorted[1] - sorted[0] < 5) S[day.winners[0]].photo++;
+    for (const a of who) for (const b of who) {
+      if (a === b) continue;
+      if (entries[a].seconds < entries[b].seconds) { S[a].h2h[b].w++; S[b].h2h[a].l++; }
+    }
+    prevWinners = day.winners;
+  }
+  for (const n of PLAYERS) {
+    const s = S[n];
+    s.median = median(s.times);
+    s.iqr = s.times.length >= 8 ? quantile(s.times, .75) - quantile(s.times, .25) : null;
+    s.winRate = decided ? s.wins / decided : 0;
+    s.postMedian = median(s.postMins);
+    s.lateShare = s.played ? s.hours.slice(20).reduce((a, b) => a + b, 0) / s.played : null;
+    s.weekendEdge = s.weekend.length >= 5 && s.weekday.length >= 5 ? median(s.weekend) / median(s.weekday) : null;
+  }
+  return { S, days, decided, total: hi - lo + 1 };
+}
+
+/* players tied for the best value of fn (null values are skipped) */
+function best(S, fn, dir = 'max') {
+  let top = null, who = [];
+  for (const n of PLAYERS) {
+    const v = fn(S[n]);
+    if (v == null || isNaN(v)) continue;
+    if (top == null || (dir === 'max' ? v > top : v < top)) { top = v; who = [n]; }
+    else if (v === top) who.push(n);
+  }
+  return { who, value: top };
+}
+
+/* ---------- rendering ---------- */
+function clockLabel(mins) {
+  if (mins == null) return ['–', ''];
+  if (mins < 9 * 60) return ['Early Bird', '🐦'];
+  if (mins < 12 * 60) return ['Morning Regular', '☕'];
+  if (mins < 17 * 60) return ['Afternoon Stroller', '🌤️'];
+  if (mins < 20 * 60) return ['Evening Unwinder', '🌇'];
+  return ['Night Owl', '🦉'];
+}
+
+function badge(icon, title, who, stat, why) {
+  if (!who || !who.length) return '';
+  return `<div class="card badge"><div class="icon">${icon}</div><div class="title">${title}</div>
+    <div class="holder">${names(who)}</div><div class="stat num">${stat}</div><div class="why">${why}</div></div>`;
+}
+
+function renderBadges(M) {
+  const { S } = M, out = [];
+  let b = best(S, s => s.wins || null);
+  out.push(badge('👑', 'Top Dog', b.who, `${plural(b.value, 'win', 'wins')} · ${pct(b.value, M.decided)} of days`, 'Most daily wins. No-shows forfeit.'));
+  b = best(S, s => s.iqr, 'min');
+  out.push(badge('🎯', 'The Metronome', b.who, `±${fmt(b.value / 2)} around the median`, 'Most consistent: tightest middle-50% spread of solve times.'));
+  b = best(S, s => s.missed, 'min');
+  out.push(badge('🗓️', 'Iron Pipper', b.who, `${b.value} missed of ${M.total} days`, 'Most committed: fewest days skipped.'));
+  b = best(S, s => s.bestPostStreak || null);
+  out.push(badge('⛓️', 'Unbroken Chain', b.who, `${plural(b.value, 'day', 'days')} in a row`, 'Longest run of consecutive days played.'));
+  b = best(S, s => s.comebacks || null);
+  out.push(badge('🪃', 'Comeback Kid', b.who, plural(b.value, 'bounce-back', 'bounce-backs'), 'Lost yesterday, won today.'));
+  b = best(S, s => s.bestWinStreak || null);
+  out.push(badge('🔥', 'Hot Streak', b.who, `${plural(b.value, 'win', 'wins')} in a row`, 'Longest winning streak.'));
+  b = best(S, s => s.fastest && s.fastest.seconds, 'min');
+  if (b.who.length) {
+    const f = S[b.who[0]].fastest;
+    out.push(badge('⚡', 'Speed Demon', b.who, fmt(b.value), `Fastest solve: #${f.day.puzzle} on ${niceDate(f.day.date)}.`));
+  }
+  b = best(S, s => s.median, 'min');
+  out.push(badge('🧠', 'Quick Study', b.who, `${fmt(b.value)} median`, 'Lowest typical solve time.'));
+  b = best(S, s => s.photo || null);
+  out.push(badge('📸', 'Photo Finish', b.who, plural(b.value, 'squeaker', 'squeakers'), 'Most wins by under 5 seconds.'));
+  b = best(S, s => s.slowest && s.slowest.seconds);
+  if (b.who.length) {
+    const f = S[b.who[0]].slowest;
+    out.push(badge('🐢', 'The Marathoner', b.who, fmt(b.value), `Longest solve: #${f.day.puzzle} on ${niceDate(f.day.date)}. Finished is finished.`));
+  }
+  b = best(S, s => s.postMedian, 'min');
+  out.push(badge('🐦', 'Early Bird', b.who, `typically ${fmtClock(b.value)}`, 'Earliest typical time of day to post a result.'));
+  b = best(S, s => s.lateShare || null);
+  out.push(badge('🦉', 'Night Owl', b.who, `${Math.round(b.value * 100)}% after 8 pm`, 'Biggest share of results posted late at night.'));
+  b = best(S, s => s.firstPosts || null);
+  out.push(badge('🏁', 'First on the Board', b.who, plural(b.value, 'day', 'days'), 'Most often the first to post.'));
+  b = best(S, s => s.weekendEdge, 'min');
+  if (b.value != null && b.value < 1)
+    out.push(badge('🛋️', 'Weekend Warrior', b.who, `${Math.round((1 - b.value) * 100)}% faster on weekends`, 'Biggest weekend-vs-weekday speed-up.'));
+  return out.join('');
+}
+
+function renderPodium(M) {
+  const order = [...PLAYERS].sort((a, b) => M.S[b].wins - M.S[a].wins || M.S[a].median - M.S[b].median);
+  const medals = ['🥇', '🥈', '🥉'];
+  let rank = 0;
+  return order.map((n, i) => {
+    const s = M.S[n];
+    if (i && s.wins < M.S[order[i - 1]].wins) rank = i;
+    return `<div class="card" style="--pc:var(--p${pidx(n)})">
+      <span class="rank" aria-label="Rank ${rank + 1}">${medals[rank]}</span>
+      <div class="who">${esc(n)}</div>
+      <div class="big num">${s.wins}<small>${s.wins === 1 ? 'win' : 'wins'}</small></div>
+      <dl class="num">
+        <dt>Win rate</dt><dd>${pct(s.wins, M.decided)}</dd>
+        <dt>Median time</dt><dd>${fmt(s.median)}</dd>
+        <dt>Days played</dt><dd>${s.played} of ${M.total}</dd>
+        <dt>Best time</dt><dd>${s.fastest ? fmt(s.fastest.seconds) : '–'}</dd>
+      </dl></div>`;
+  }).join('');
+}
+
+function renderH2H(M) {
+  const rows = PLAYERS.map(a => `<tr><th>${nameTag(a)}</th>` + PLAYERS.map(b => {
+    if (a === b) return '<td class="none">—</td>';
+    const r = M.S[a].h2h[b];
+    return `<td class="num ${r.w > r.l ? 'win' : ''}">${r.w}–${r.l}</td>`;
+  }).join('') + `<td>${nemesis(M, a)}</td></tr>`).join('');
+  return `<div class="card scroll"><table>
+    <thead><tr><th>Record vs →</th>${PLAYERS.map(n => `<th>${esc(n)}</th>`).join('')}<th>Nemesis</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+function nemesis(M, a) {
+  let top = 0, who = [];
+  for (const [o, r] of Object.entries(M.S[a].h2h)) {
+    if (r.l > top) { top = r.l; who = [o]; } else if (r.l === top && top) who.push(o);
+  }
+  return who.length ? `${names(who)} <span class="muted num">(${plural(top, 'loss', 'losses')})</span>` : '<span class="muted">none</span>';
+}
+
+function renderClocks(M) {
+  return PLAYERS.map(n => {
+    const s = M.S[n], max = Math.max(1, ...s.hours), [label, icon] = clockLabel(s.postMedian);
+    return `<div class="card clock" style="--pc:var(--p${pidx(n)})">
+      <div>${nameTag(n)} <span class="label">· ${icon} ${label}</span></div>
+      <div class="muted num">typically posts around ${fmtClock(s.postMedian)}</div>
+      <div class="hist" role="img" aria-label="Results posted by hour of day for ${esc(n)}">
+        ${s.hours.map((c, h) => `<i style="height:${Math.round(100 * c / max)}%" title="${fmtClock(h * 60)}: ${c}"></i>`).join('')}
+      </div>
+      <div class="hist-axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderMonths(M) {
+  const months = [...new Set(M.days.filter(d => d.winners.length).map(d => iso(d.date).slice(0, 7)))];
+  if (months.length < 2) return '';
+  const rows = months.map(m => {
+    const top = Math.max(...PLAYERS.map(n => M.S[n].monthWins[m] || 0));
+    return `<tr><th>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}</th>` + PLAYERS.map(n => {
+      const w = M.S[n].monthWins[m] || 0;
+      return `<td class="num ${w === top ? 'win c' + pidx(n) : ''}">${w === top ? '🏆 ' : ''}${w}</td>`;
+    }).join('') + '</tr>';
+  }).join('');
+  return `<h2>Monthly Champs</h2><p class="sub">Wins per calendar month.</p>
+    <div class="card scroll"><table><thead><tr><th>Month</th>${PLAYERS.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function renderRecent(M) {
+  const days = M.days.slice(-14).reverse();
+  const rows = days.map(d => `<tr><th>${niceDate(d.date)} <span class="muted num">#${d.puzzle}</span></th>` + PLAYERS.map(n => {
+    const e = d.entries[n];
+    if (!e) return '<td class="none">—</td>';
+    const w = d.winners.includes(n);
+    return `<td class="num ${w ? 'win c' + pidx(n) : ''}">${w ? '👑 ' : ''}${fmt(e.seconds)}</td>`;
+  }).join('') + '</tr>').join('');
+  return `<div class="card scroll"><table><thead><tr><th>Puzzle</th>${PLAYERS.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- trend chart ---------- */
+function trendSeries(M) {
+  const n = M.days.length, win = n >= 45 ? 14 : n >= 14 ? 7 : 1, need = win > 1 ? 3 : 1;
+  const series = PLAYERS.map(p => M.days.map((_, i) => {
+    const vals = [];
+    for (let j = Math.max(0, i - win + 1); j <= i; j++) { const e = M.days[j].entries[p]; if (e) vals.push(e.seconds); }
+    return vals.length >= need ? median(vals) : null;
+  }));
+  return { series, win };
+}
+function renderChart(M) {
+  const { series, win } = trendSeries(M);
+  const all = series.flat().filter(v => v != null);
+  if (all.length < 2) return '';
+  const W = 960, H = 320, L = 44, R = 14, T = 12, B = 28, n = M.days.length;
+  const maxMin = Math.max(2, Math.ceil(Math.max(...all) / 60));
+  const step = maxMin <= 6 ? 1 : maxMin <= 12 ? 2 : maxMin <= 30 ? 5 : 10;
+  const top = Math.ceil(maxMin / step) * step;
+  const x = i => L + (n === 1 ? 0 : i * (W - L - R) / (n - 1)), y = v => T + (1 - v / 60 / top) * (H - T - B);
+  let g = '';
+  for (let m = 0; m <= top; m += step)
+    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(m * 60)}" y2="${y(m * 60)}"/><text x="${L - 8}" y="${y(m * 60) + 4}" text-anchor="end">${m}m</text>`;
+  let lastLabel = -99;
+  M.days.forEach((d, i) => {
+    const first = d.date.getUTCDate() === 1, edge = i === 0 && n < 40;
+    if ((first || edge) && x(i) - lastLabel > 50) {
+      g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${niceDate(d.date)}</text>`;
+      lastLabel = x(i);
+    }
+  });
+  series.forEach((s, k) => {
+    let path = '', pen = false, dots = '';
+    s.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      if (win === 1) dots += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--p${k})"/>`;
+      pen = true;
+    });
+    g += `<path d="${path}" fill="none" stroke="var(--p${k})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+  });
+  const desc = win > 1 ? `Rolling ${win}-day median solve time. Lower is better.` : 'Solve time per day. Lower is better.';
+  setTimeout(() => wireChart(M, series, { W, L, R, T, H, B, n }), 0);
+  return `<h2>Form Guide</h2><p class="sub">${desc}</p>
+    <div class="card chart" id="chart">
+      <div class="legend">${PLAYERS.map((p, k) => `<span class="c${k}">${esc(p)}</span>`).join('')}</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Solve time trend per player">${g}
+        <line class="cursor" id="cursor" y1="${T}" y2="${H - B}" x1="0" x2="0" visibility="hidden"/></svg>
+      <div class="tip" id="tip"></div>
+    </div>`;
+}
+function wireChart(M, series, g) {
+  const box = document.getElementById('chart');
+  if (!box) return;
+  const svg = box.querySelector('svg'), tip = document.getElementById('tip'), cur = document.getElementById('cursor');
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * g.W;
+    const i = Math.max(0, Math.min(g.n - 1, Math.round((px - g.L) / (g.W - g.L - g.R) * (g.n - 1))));
+    const cx = g.L + (g.n === 1 ? 0 : i * (g.W - g.L - g.R) / (g.n - 1));
+    cur.setAttribute('x1', cx); cur.setAttribute('x2', cx); cur.setAttribute('visibility', 'visible');
+    const d = M.days[i];
+    tip.innerHTML = `<b>${niceDate(d.date)}</b> · #${d.puzzle}<br>` +
+      PLAYERS.map((p, k) => `${esc(p)}: ${fmt(series[k][i])}`).join('<br>');
+    tip.style.display = 'block';
+    const bx = box.getBoundingClientRect(), left = ev.clientX - bx.left + 14;
+    tip.style.left = Math.min(left, bx.width - tip.offsetWidth - 6) + 'px';
+    tip.style.top = Math.max(6, ev.clientY - bx.top - tip.offsetHeight - 10) + 'px';
+  };
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; cur.setAttribute('visibility', 'hidden'); });
+}
+
+/* ---------- range + page ---------- */
+function bounds() {
+  const ps = DATA.results.map(r => r.puzzle), min = Math.min(...ps), max = Math.max(...ps);
+  if (range === 'all') return [min, max];
+  if (range === '30') return [Math.max(min, max - 29), max];
+  if (range === '7') return [Math.max(min, max - 6), max];
+  let lo = null, hi = null;
+  for (let p = min; p <= max; p++) if (iso(puzzleDate(p)).startsWith(range)) { if (lo == null) lo = p; hi = p; }
+  return [lo, hi];
+}
+function renderControls() {
+  const months = [...new Set(DATA.results.map(r => r.date.slice(0, 7)))].sort().reverse();
+  const isMonth = /^\d{4}-\d\d$/.test(range);
+  const btn = (id, label) => `<button type="button" data-range="${id}" aria-pressed="${range === id}">${label}</button>`;
+  document.getElementById('controls').innerHTML = btn('all', 'All time') + btn('30', 'Last 30 days') + btn('7', 'Last 7 days') +
+    `<select id="monthSel" aria-label="Pick a month" class="${isMonth ? 'active' : ''}"><option value="">By month…</option>` +
+    months.map(m => `<option value="${m}" ${m === range ? 'selected' : ''}>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join('') + '</select>';
+}
+function render() {
+  renderControls();
+  const [lo, hi] = bounds(), M = compute(lo, hi);
+  document.getElementById('rangeNote').textContent =
+    `Puzzles #${lo}–#${hi} · ${niceDate(puzzleDate(lo))} to ${niceDate(puzzleDate(hi))}, ${puzzleDate(hi).getUTCFullYear()} · ${M.total} days`;
+  document.getElementById('app').innerHTML = `
+    <div class="podium">${renderPodium(M)}</div>
+    <h2>Trophy Cabinet</h2><p class="sub">Bragging rights for the selected period.</p>
+    <div class="badges">${renderBadges(M)}</div>
+    <h2>Head to Head</h2><p class="sub">Wins–losses on days both players posted. Read across.</p>
+    ${renderH2H(M)}
+    ${renderChart(M)}
+    <h2>Body Clocks</h2><p class="sub">When results land in the thread, by hour of day.</p>
+    <div class="clocks">${renderClocks(M)}</div>
+    ${renderMonths(M)}
+    <h2>Latest Results</h2><p class="sub">Most recent days in the selected period.</p>
+    ${renderRecent(M)}`;
+}
+document.getElementById('controls').addEventListener('click', e => {
+  const b = e.target.closest('button[data-range]');
+  if (b) { range = b.dataset.range; render(); }
+});
+document.getElementById('controls').addEventListener('change', e => {
+  if (e.target.id === 'monthSel') { range = e.target.value || 'all'; render(); }
+});
+
+fetch('data/results.json', { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => {
+    DATA = d; PLAYERS = d.players;
+    document.getElementById('footer').textContent =
+      `${d.results.length} results · updated ${d.generated.replace('T', ' at ')} · Hard puzzles only · a no-show counts as a loss`;
+    render();
+  })
+  .catch(err => {
+    document.getElementById('app').innerHTML = `<div class="card empty">Couldn't load results (${esc(err.message)}).</div>`;
+  });
+</script>
+</body>
+</html>
