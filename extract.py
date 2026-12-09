@@ -67,7 +67,12 @@ def main():
     today_puzzle = (datetime.date.today() - PUZZLE_ONE).days + 1
     last_puzzle = today_puzzle - 1 if "--through-yesterday" in sys.argv else today_puzzle
 
-    db = sqlite3.connect(f"file:{CHAT_DB}?mode=ro", uri=True)
+    try:
+        db = sqlite3.connect(f"file:{CHAT_DB}?mode=ro", uri=True)
+        db.execute("SELECT 1 FROM message LIMIT 1")
+    except sqlite3.DatabaseError as e:
+        sys.exit(f"Cannot read {CHAT_DB} ({e}). Grant Full Disk Access to the program "
+                 "running this script (System Settings > Privacy & Security).")
     rows = db.execute(
         """SELECT m.is_from_me, m.handle_id, m.date, m.text, m.attributedBody
            FROM message m JOIN chat_message_join cm ON cm.message_id = m.ROWID
