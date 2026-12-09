@@ -35,6 +35,9 @@
   .logo line { stroke: var(--ink); stroke-width: 3; }
   .logo circle { fill: var(--ink); }
   .tagline { color: var(--muted); margin: 8px 0 0; }
+  .refreshed { color: var(--muted); margin: 4px 0 0; font-size: .85rem; }
+  .refreshed::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2fa866; margin-right: 6px; }
+  .refreshed:empty { display: none; }
 
   .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 24px 0 8px; }
   .controls button, .controls select {
@@ -115,6 +118,7 @@
     <div>
       <h1>Pips Leaderboard</h1>
       <p class="tagline">Three friends, one Hard puzzle a day, zero mercy.</p>
+      <p class="refreshed" id="refreshed"></p>
     </div>
   </header>
 
@@ -450,7 +454,7 @@ function wireChart(M, series, g) {
 
 /* ---------- range + page ---------- */
 function bounds() {
-  const ps = DATA.results.map(r => r.puzzle), min = Math.min(...ps), max = Math.max(...ps);
+  const ps = DATA.results.map(r => r.puzzle), min = Math.min(...ps), max = Math.max(DATA.last_puzzle || 0, ...ps);
   if (range === 'all') return [min, max];
   if (range === '30') return [Math.max(min, max - 29), max];
   if (range === '7') return [Math.max(min, max - 6), max];
@@ -496,8 +500,12 @@ fetch('data/results.json', { cache: 'no-cache' })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => {
     DATA = d; PLAYERS = d.players;
+    const [gd, gt] = d.generated.split('T'), [gy, gm, gday] = gd.split('-').map(Number), [gh, gmin] = gt.split(':').map(Number);
+    const through = d.last_puzzle ? ` · results through ${niceDate(puzzleDate(d.last_puzzle))}` : '';
+    document.getElementById('refreshed').textContent =
+      `Refreshed ${MONTHS[gm - 1]} ${gday}, ${gy} at ${fmtClock(gh * 60 + gmin)}${through}`;
     document.getElementById('footer').textContent =
-      `${d.results.length} results · updated ${d.generated.replace('T', ' at ')} · Hard puzzles only · a no-show counts as a loss`;
+      `${d.results.length} results · Hard puzzles only · a no-show counts as a loss`;
     render();
   })
   .catch(err => {

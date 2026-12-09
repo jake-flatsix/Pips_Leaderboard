@@ -20,13 +20,16 @@ Live page: https://jake-flatsix.github.io/Pips_Leaderboard/
 
 ## Refreshing the data
 
-Needs macOS with Full Disk Access for the terminal, and a `config.local.json`
-(see `config.example.json`) naming the chat and mapping message handles to players.
+Needs macOS and a `config.local.json` (see `config.example.json`) naming the chat and mapping
+message handles to players.
 
-```sh
-python3 extract.py
-git commit -am "Update results" && git push
-```
+- `./refresh.sh` extracts results through yesterday, commits and pushes. It does nothing if a
+  refresh was already pushed today (`--force` overrides). Every run rebuilds the full history,
+  so days missed while the laptop was off are filled in by the next run.
+- `./install_job.sh` installs a launchd agent that runs `refresh.sh` at login and at 06:30,
+  12:30 and 18:30. Log: `~/Library/Logs/pips-leaderboard.log`.
+- The scheduled job needs Full Disk Access to read the Messages database: add `/bin/bash` under
+  System Settings → Privacy & Security → Full Disk Access.
 
 ## Local preview
 

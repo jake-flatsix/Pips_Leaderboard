@@ -5,7 +5,9 @@ Reads ~/Library/Messages/chat.db read-only and writes data/results.json containi
 only derived data: player first name, puzzle number, date, solve time and post time.
 No message text, phone numbers or chat identifiers are written.
 
-Usage: python3 extract.py
+Usage: python3 extract.py [--through-yesterday]
+
+--through-yesterday leaves out today's puzzle, so a day is only published once it is over.
 """
 import collections
 import datetime
@@ -62,6 +64,8 @@ def main():
         cfg = json.load(f)
     players = cfg["players"]
     first_puzzle = cfg.get("first_puzzle", 1)
+    today_puzzle = (datetime.date.today() - PUZZLE_ONE).days + 1
+    last_puzzle = today_puzzle - 1 if "--through-yesterday" in sys.argv else today_puzzle
 
     db = sqlite3.connect(f"file:{CHAT_DB}?mode=ro", uri=True)
     rows = db.execute(
@@ -95,6 +99,9 @@ def main():
         if puzzle < first_puzzle:
             stats["before first_puzzle"] += 1
             continue
+        if puzzle > last_puzzle:
+            stats["after cutoff (today or later)"] += 1
+            continue
         name = players[key]
         if (name, puzzle) in seen:
             stats["duplicate"] += 1
@@ -116,6 +123,7 @@ def main():
         "generated": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M"),
         "players": list(players.values()),
         "first_puzzle": first_puzzle,
+        "last_puzzle": last_puzzle,
         "results": results,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
