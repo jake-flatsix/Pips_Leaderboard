@@ -276,6 +276,9 @@ function renderBadges(M) {
   out.push(badge('🎯', 'The Metronome', b.who, `±${fmt(b.value / 2)} around the median`, 'Most consistent: tightest middle-50% spread of solve times.'));
   b = best(S, s => s.missed, 'min');
   out.push(badge('🗓️', 'Iron Pipper', b.who, `${b.value} missed of ${M.total} days`, 'Most committed: fewest days skipped.'));
+  b = best(S, s => s.missed || null);
+  if (b.who.length < PLAYERS.length)
+    out.push(badge('🍸', 'Thinks They Have a Social Life', b.who, `played ${M.total - b.value} of ${M.total} days`, 'Fewest days played. Apparently had somewhere better to be.'));
   b = best(S, s => s.bestPostStreak || null);
   out.push(badge('⛓️', 'Unbroken Chain', b.who, `${plural(b.value, 'day', 'days')} in a row`, 'Longest run of consecutive days played.'));
   b = best(S, s => s.comebacks || null);
