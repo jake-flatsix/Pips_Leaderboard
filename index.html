@@ -175,13 +175,13 @@ function compute(lo, hi) {
   for (const n of PLAYERS) {
     S[n] = {
       name: n, wins: 0, played: 0, missed: 0, times: [], postMins: [], hours: Array(24).fill(0),
-      winStreak: 0, bestWinStreak: 0, postStreak: 0, bestPostStreak: 0, comebacks: 0, photo: 0,
+      winStreak: 0, bestWinStreak: 0, postStreak: 0, bestPostStreak: 0, comebacks: 0,
       firstPosts: 0, weekday: [], weekend: [], fastest: null, slowest: null, h2h: {}, monthWins: {},
     };
     for (const o of PLAYERS) if (o !== n) S[n].h2h[o] = { w: 0, l: 0 };
   }
   const days = [];
-  let decided = 0, prevWinners = null;
+  let decided = 0, prevWinners = null, photo = null;
   for (let p = lo; p <= hi; p++) {
     const d = puzzleDate(p), entries = byPuzzle.get(p) || {}, who = Object.keys(entries);
     const day = { puzzle: p, date: d, entries, winners: [] };
@@ -214,7 +214,13 @@ function compute(lo, hi) {
         if (prevWinners && !prevWinners.includes(n)) s.comebacks++;
       } else s.winStreak = 0;
     }
-    if (who.length >= 2 && day.winners.length === 1 && sorted[1] - sorted[0] < 5) S[day.winners[0]].photo++;
+    /* closest pair on one puzzle; equal gaps go to the lower combined time */
+    for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) {
+      const pair = [who[i], who[j]].sort((a, b) => entries[a].seconds - entries[b].seconds || pidx(a) - pidx(b));
+      const gap = entries[pair[1]].seconds - entries[pair[0]].seconds;
+      const sum = entries[pair[0]].seconds + entries[pair[1]].seconds;
+      if (!photo || gap < photo.gap || (gap === photo.gap && sum < photo.sum)) photo = { pair, gap, sum, day };
+    }
     for (const a of who) for (const b of who) {
       if (a === b) continue;
       if (entries[a].seconds < entries[b].seconds) { S[a].h2h[b].w++; S[b].h2h[a].l++; }
@@ -230,7 +236,7 @@ function compute(lo, hi) {
     s.lateShare = s.played ? s.hours.slice(20).reduce((a, b) => a + b, 0) / s.played : null;
     s.weekendEdge = s.weekend.length >= 5 && s.weekday.length >= 5 ? median(s.weekend) / median(s.weekday) : null;
   }
-  return { S, days, decided, total: hi - lo + 1 };
+  return { S, days, decided, photo, total: hi - lo + 1 };
 }
 
 /* players tied for the best value of fn (null values are skipped) */
@@ -285,8 +291,11 @@ function renderBadges(M) {
   out.push(badge('🪃', 'Comeback Kid', b.who, plural(b.value, 'bounce-back', 'bounce-backs'), 'Lost yesterday, won today.'));
   b = best(S, s => s.bestWinStreak || null);
   out.push(badge('🔥', 'Hot Streak', b.who, `${plural(b.value, 'win', 'wins')} in a row`, 'Longest winning streak.'));
-  b = best(S, s => s.photo || null);
-  out.push(badge('📸', 'Photo Finish', b.who, plural(b.value, 'squeaker', 'squeakers'), 'Most wins by under 5 seconds.'));
+  if (M.photo) {
+    const { pair, gap, day } = M.photo, e = day.entries;
+    out.push(badge('📸', 'Photo Finish', pair, gap ? `${plural(gap, 'second', 'seconds')} apart` : 'Dead heat',
+      `Closest two times on one puzzle: ${fmt(e[pair[0]].seconds)} vs ${fmt(e[pair[1]].seconds)} on #${day.puzzle}, ${niceDate(day.date)}.`));
+  }
   b = best(S, s => s.slowest && s.slowest.seconds);
   if (b.who.length) {
     const f = S[b.who[0]].slowest;
