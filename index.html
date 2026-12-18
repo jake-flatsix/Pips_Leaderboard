@@ -181,7 +181,7 @@ function compute(lo, hi) {
     for (const o of PLAYERS) if (o !== n) S[n].h2h[o] = { w: 0, l: 0 };
   }
   const days = [];
-  let decided = 0, prevWinners = null, photo = null;
+  let decided = 0, prevWinners = null, photo = null, whoop = null;
   for (let p = lo; p <= hi; p++) {
     const d = puzzleDate(p), entries = byPuzzle.get(p) || {}, who = Object.keys(entries);
     const day = { puzzle: p, date: d, entries, winners: [] };
@@ -214,6 +214,11 @@ function compute(lo, hi) {
         if (prevWinners && !prevWinners.includes(n)) s.comebacks++;
       } else s.winStreak = 0;
     }
+    /* biggest win margin over second place, on days everyone played */
+    if (who.length === PLAYERS.length && day.winners.length === 1) {
+      const gap = sorted[1] - sorted[0];
+      if (!whoop || gap > whoop.gap || (gap === whoop.gap && sorted[0] < whoop.best)) whoop = { gap, best: sorted[0], day };
+    }
     /* closest pair on one puzzle; equal gaps go to the lower combined time */
     for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) {
       const pair = [who[i], who[j]].sort((a, b) => entries[a].seconds - entries[b].seconds || pidx(a) - pidx(b));
@@ -236,7 +241,7 @@ function compute(lo, hi) {
     s.lateShare = s.played ? s.hours.slice(20).reduce((a, b) => a + b, 0) / s.played : null;
     s.weekendEdge = s.weekend.length >= 5 && s.weekday.length >= 5 ? median(s.weekend) / median(s.weekday) : null;
   }
-  return { S, days, decided, photo, total: hi - lo + 1 };
+  return { S, days, decided, photo, whoop, total: hi - lo + 1 };
 }
 
 /* players tied for the best value of fn (null values are skipped) */
@@ -277,6 +282,12 @@ function renderBadges(M) {
   if (b.who.length) {
     const f = S[b.who[0]].fastest;
     out.push(badge('⚡', 'Speed Demon', b.who, fmt(b.value), `Fastest solve: #${f.day.puzzle} on ${niceDate(f.day.date)}.`));
+  }
+  if (M.whoop) {
+    const { gap, day } = M.whoop, e = day.entries, w = day.winners[0];
+    const rest = PLAYERS.filter(n => n !== w).sort((a, b) => e[a].seconds - e[b].seconds);
+    out.push(badge('🥊', "Biggest Ass Whoopin'", [w], `won by ${fmt(gap)}`,
+      `${fmt(e[w].seconds)} vs ${rest.map(n => `${esc(n)}'s ${fmt(e[n].seconds)}`).join(' and ')} on #${day.puzzle}, ${niceDate(day.date)}. Widest margin over second place when everyone played.`));
   }
   b = best(S, s => s.iqr, 'min');
   out.push(badge('🎯', 'The Metronome', b.who, `±${fmt(b.value / 2)} around the median`, 'Most consistent: tightest middle-50% spread of solve times.'));
